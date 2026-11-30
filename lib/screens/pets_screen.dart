@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:login_rive_animation/screens/login_screen.dart';
 import 'package:login_rive_animation/services/pet_api.dart';
 import 'package:rive/rive.dart' hide Image;
+import 'package:login_rive_animation/screens/settings_screen.dart';
 
 class PetsScreen extends StatefulWidget {
   const PetsScreen({super.key});
@@ -20,12 +21,20 @@ class _PetsScreenState extends State<PetsScreen> {
   @override
   void initState() {
     super.initState();
-    _future = PetApi.getPets();
+    _future = _loadPets();
+  }
+
+  Future<List<dynamic>> _loadPets() async {
+    final results = await Future.wait([
+      PetApi.getPets(),
+      Future.delayed(const Duration(milliseconds: 1500)),
+    ]);
+    return results[0] as List<dynamic>;
   }
 
   void _reload() {
     setState(() {
-      _future = PetApi.getPets();
+      _future = _loadPets();
     });
   }
 
@@ -44,6 +53,14 @@ class _PetsScreenState extends State<PetsScreen> {
       appBar: AppBar(
         title: const Text('Mascotas de Spring Boot'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Configuración',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
           IconButton(
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
@@ -93,7 +110,25 @@ class _PetsScreenState extends State<PetsScreen> {
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 220,
+                          height: 220,
+                          child: RiveAnimation.asset(
+                            'assets/loading.riv',
+                            artboard: 'Cat playing animation',
+                            animations: ['Cat playing animation'],
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text('Cargando mascotas...'),
+                      ],
+                    ),
+                  );
                 }
 
                 if (snapshot.hasError) {
