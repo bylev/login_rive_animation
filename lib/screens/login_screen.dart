@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:login_rive_animation/screens/pets_screen.dart';
 import 'package:login_rive_animation/screens/signup_screen.dart';
 import 'package:rive/rive.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'dart:async'; //importar timer
 
@@ -132,6 +133,52 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Credenciales inválidas'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  //TODO: Login con Google
+  Future<void> _onGoogleLogin() async {
+    if (_isLoading) return;
+
+    // Oso neutro
+    FocusScope.of(context).unfocus();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+
+    setState(() => _isLoading = true);
+
+    try {
+      final provider = GoogleAuthProvider();
+      provider.setCustomParameters({
+        'prompt': 'select_account',
+      }); // deja elegir cuenta
+
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(provider); // Chrome
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(provider); // Android
+      }
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _trigSuccess?.fire(); //feliz
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const PetsScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo iniciar sesión con Google'),
           backgroundColor: Colors.red,
         ),
       );
@@ -372,6 +419,45 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: CircularProgressIndicator(color: Colors.white),
                         )
                       : const Text('Inicia sesión'),
+                ),
+
+                const SizedBox(height: 12),
+                // ---- separador "o" ----
+                Row(
+                  children: const [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text('o'),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // ---- Continuar con Google ----
+                SizedBox(
+                  width: screenSize.width,
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _onGoogleLogin,
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Text(
+                      'G',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red,
+                      ),
+                    ),
+                    label: const Text(
+                      'Continuar con Google',
+                      style: TextStyle(color: Colors.black87),
+                    ),
+                  ),
                 ),
 
                 const SizedBox(height: 20),
