@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:login_rive_animation/screens/login_screen.dart';
 import 'package:login_rive_animation/services/pet_api.dart';
+import 'package:rive/rive.dart' hide Image;
 
 class PetsScreen extends StatefulWidget {
   const PetsScreen({super.key});
@@ -248,11 +249,17 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              offline ? Icons.cloud_off : Icons.error_outline,
-              size: 72,
-              color: Colors.grey,
-            ),
+            offline
+                ? SizedBox(
+                    width: 300,
+                    height: 260,
+                    child: RiveAnimation.asset(
+                      'assets/server-error.riv',
+                      animations: const ['Untitled 1'],
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                : const Icon(Icons.error_outline, size: 72, color: Colors.grey),
             const SizedBox(height: 12),
             Text(
               offline ? 'Servidor no disponible' : 'Algo salió mal',
