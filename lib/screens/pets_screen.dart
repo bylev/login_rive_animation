@@ -1,29 +1,40 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:login_rive_animation/screens/login_screen.dart';
+import 'package:login_rive_animation/services/pet_api.dart';
 
-class PetsScreen extends StatelessWidget {
+class PetsScreen extends StatefulWidget {
   const PetsScreen({super.key});
 
-  static String get baseUrl {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8090';
-    }
-    return 'http://localhost:8090';
+  @override
+  State<PetsScreen> createState() => _PetsScreenState();
+}
+
+class _PetsScreenState extends State<PetsScreen> {
+  late Future<List<dynamic>> _future; // la petición actual
+  String _search = ''; // texto del buscador
+  String _especie = 'Todas'; // chip seleccionado
+  static const _especies = ['Todas', 'Perro', 'Gato'];
+
+  @override
+  void initState() {
+    super.initState();
+    _future = PetApi.getPets();
   }
 
-  Future<List<dynamic>> fetchPets() async {
-    final response = await http.get(Uri.parse('$baseUrl/pet'));
+  void _reload() {
+    setState(() {
+      _future = PetApi.getPets();
+    });
+  }
 
-    if (response.statusCode == 200) {
-      return jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-    } else {
-      throw Exception('Error al cargar mascotas de la API');
-    }
+  List<dynamic> _filter(List<dynamic> pets) {
+    return pets.where((p) {
+      final nombre = (p['nombre'] ?? '').toString().toLowerCase();
+      final coincideNombre = nombre.contains(_search.toLowerCase());
+      final coincideEspecie = _especie == 'Todas' || p['especie'] == _especie;
+      return coincideNombre && coincideEspecie;
+    }).toList();
   }
 
   @override
@@ -46,56 +57,223 @@ class PetsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: FutureBuilder<List<dynamic>>(
-        future: fetchPets(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: SearchBar(
+              hintText: 'Buscar por nombre',
+              leading: const Icon(Icons.search),
+              onChanged: (value) => setState(() => _search = value),
+            ),
+          ),
 
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-
-          final pets = snapshot.data ?? [];
-
-          return ListView.builder(
-            itemCount: pets.length,
-            itemBuilder: (context, index) {
-              final pet = pets[index];
-              final isCat = pet['especie'] == 'Gato';
-              return ListTile(
-                leading: ClipRRect(
-                  borderRadius: BorderRadiusGeometry.circular(8),
-                  child: Image.network(
-                    pet['imageUrl'] ?? '',
-                    width: 56,
-                    height: 56,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 56,
-                      height: 56,
-                      color: Colors.grey.shade300,
-                      child: Icon(isCat ? Icons.pets : Icons.pets_outlined),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: _especies
+                  .map(
+                    (e) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(e),
+                        selected: _especie == e,
+                        onSelected: (_) => setState(() => _especie = e),
+                      ),
                     ),
+                  )
+                  .toList(),
+            ),
+          ),
+
+          Expanded(
+            child: FutureBuilder<List<dynamic>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return _ErrorView(
+                    offline: snapshot.error is ServerUnavailableException,
+                    message: '${snapshot.error}',
+                    onRetry: _reload,
+                  );
+                }
+
+                final pets = _filter(snapshot.data ?? []);
+                if (pets.isEmpty) {
+                  return const Center(
+                    child: Text('No se encontraron mascotas'),
+                  );
+                }
+
+                return GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220, // ancho máx. de cada tarjeta
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.62, // más alta que ancha
                   ),
+                  itemCount: pets.length,
+                  itemBuilder: (context, i) => _PetCard(pet: pets[i]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PetCard extends StatelessWidget {
+  const _PetCard({required this.pet});
+
+  final dynamic pet;
+
+  @override
+  Widget build(BuildContext context) {
+    final edad = (pet['edad'] as num?)?.toInt() ?? 0;
+    final peso = (pet['peso'] as num?)?.toDouble() ?? 0;
+    final owner = pet['owner'];
+    final esSenior = edad >= 8; // equivalente a "Poco stock"
+    final color = esSenior ? Colors.orange : Colors.green;
+
+    return Card(
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Imagen
+          Expanded(
+            child: Image.network(
+              pet['imageUrl'] ?? '',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                color: Colors.grey.shade200,
+                child: const Icon(Icons.pets, size: 48, color: Colors.grey),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Nombre
+                Text(
+                  '${pet['nombre']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                title: Text('${pet['nombre']}'),
-                // Igual que product['category']['category']: el dueño
-                // viene como un objeto dentro de cada mascota.
-                subtitle: Text(
-                  '${pet['especie']} · ${pet['raza']} · ${pet['sexo']}\n'
-                  'Dueño: ${pet['owner']['nombre']} ${pet['owner']['apellido']}',
+                // Espy Re + raza
+                Text(
+                  '${pet['especie']} · ${pet['raza']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.grey.shade700),
                 ),
-                isThreeLine: true,
-                trailing: Text(
-                  '${pet['edad']} años\n${pet['peso']} kg',
-                  textAlign: TextAlign.right,
+                if (owner != null)
+                  Text(
+                    'Dueño: ${owner['nombre']} ${owner['apellido']}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    // Peso
+                    Text(
+                      '${peso.toStringAsFixed(1)} kg',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    // Indicador de la edad del perro
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        esSenior ? 'Senior' : '$edad años',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: esSenior
+                              ? Colors.orange.shade800
+                              : Colors.green.shade800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          );
-        },
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({
+    required this.offline,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final bool offline;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              offline ? Icons.cloud_off : Icons.error_outline,
+              size: 72,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              offline ? 'Servidor no disponible' : 'Algo salió mal',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              offline
+                  ? 'No pudimos conectar con el servidor. '
+                        'Revisa que Spring Boot esté encendido.'
+                  : message,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+          ],
+        ),
       ),
     );
   }
