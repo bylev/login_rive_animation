@@ -4,6 +4,7 @@ import 'package:login_rive_animation/screens/login_screen.dart';
 import 'package:login_rive_animation/services/pet_api.dart';
 import 'package:rive/rive.dart' hide Image;
 import 'package:login_rive_animation/screens/settings_screen.dart';
+import 'package:login_rive_animation/screens/pet_form_screen.dart';
 
 class PetsScreen extends StatefulWidget {
   const PetsScreen({super.key});
@@ -47,6 +48,52 @@ class _PetsScreenState extends State<PetsScreen> {
     }).toList();
   }
 
+  Future<void> _openForm([Map<String, dynamic>? pet]) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => PetFormScreen(pet: pet)),
+    );
+    if (saved == true) _reload(); // recarga la lista si se guardó
+  }
+
+  // DELETE con confirmación
+  Future<void> _delete(Map<String, dynamic> pet) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar mascota'),
+        content: Text('¿Seguro que quieres eliminar a ${pet['nombre']}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    try {
+      await PetApi.deletePet(pet['mascotaId']);
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is ServerUnavailableException
+                ? 'Servidor no disponible'
+                : 'No se pudo eliminar: $e',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -75,6 +122,12 @@ class _PetsScreenState extends State<PetsScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openForm(),
+        icon: const Icon(Icons.add),
+        label: const Text('Nueva mascota'),
+      ),
+
       body: Column(
         children: [
           Padding(
@@ -147,7 +200,7 @@ class _PetsScreenState extends State<PetsScreen> {
                 }
 
                 return GridView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 220, // ancho máx. de cada tarjeta
                     mainAxisSpacing: 12,
@@ -155,7 +208,11 @@ class _PetsScreenState extends State<PetsScreen> {
                     childAspectRatio: 0.62, // más alta que ancha
                   ),
                   itemCount: pets.length,
-                  itemBuilder: (context, i) => _PetCard(pet: pets[i]),
+                  itemBuilder: (context, i) => _PetCard(
+                    pet: pets[i],
+                    onEdit: () => _openForm(pets[i]),
+                    onDelete: () => _delete(pets[i]),
+                  ),
                 );
               },
             ),
@@ -167,9 +224,15 @@ class _PetsScreenState extends State<PetsScreen> {
 }
 
 class _PetCard extends StatelessWidget {
-  const _PetCard({required this.pet});
+  const _PetCard({
+    required this.pet,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final dynamic pet;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -258,6 +321,25 @@ class _PetCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.edit, size: 20),
+                tooltip: 'Editar',
+                onPressed: onEdit,
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 20,
+                  color: Colors.red,
+                ),
+                tooltip: 'Eliminar',
+                onPressed: onDelete,
+              ),
+            ],
           ),
         ],
       ),
