@@ -98,7 +98,11 @@ class _PetFormScreenState extends State<PetFormScreen> {
         validator: validator,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
         ),
       ),
     );
@@ -115,9 +119,14 @@ class _PetFormScreenState extends State<PetFormScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: DropdownButtonFormField<String>(
         initialValue: value,
+        isExpanded: true,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
         ),
         items: items
             .map((o) => DropdownMenuItem(value: o, child: Text(o)))
@@ -131,59 +140,83 @@ class _PetFormScreenState extends State<PetFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_isEdit ? 'Editar mascota' : 'Nueva mascota')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _field(_nombre, 'Nombre', validator: _required),
-                _dropdown('Especie', _especie, [
-                  'Perro',
-                  'Gato',
-                ], (v) => setState(() => _especie = v)),
-                _field(_raza, 'Raza', validator: _required),
-                _dropdown('Sexo', _sexo, [
-                  'Macho',
-                  'Hembra',
-                ], (v) => setState(() => _sexo = v)),
-                _field(
-                  _edad,
-                  'Edad (años)',
-                  validator: _int,
-                  type: TextInputType.number,
-                ),
-                _field(
-                  _peso,
-                  'Peso (kg)',
-                  validator: _double,
-                  type: const TextInputType.numberWithOptions(decimal: true),
-                ),
-                _field(
-                  _ownerId,
-                  'ID del dueño (3 a 7)',
-                  validator: _int,
-                  type: TextInputType.number,
-                ),
-                _field(
-                  _imageUrl,
-                  'URL de imagen (Supabase, opcional)',
-                  type: TextInputType.url,
-                ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(_isEdit ? 'Guardar cambios' : 'Crear mascota'),
-                ),
-              ],
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  _field(_nombre, 'Nombre', validator: _required),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _dropdown('Especie', _especie, [
+                          'Perro',
+                          'Gato',
+                        ], (v) => setState(() => _especie = v)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _dropdown('Sexo', _sexo, [
+                          'Macho',
+                          'Hembra',
+                        ], (v) => setState(() => _sexo = v)),
+                      ),
+                    ],
+                  ),
+                  _field(_raza, 'Raza', validator: _required),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _field(
+                          _edad,
+                          'Edad (años)',
+                          validator: _int,
+                          type: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _field(
+                          _peso,
+                          'Peso (kg)',
+                          validator: _double,
+                          type: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  _field(
+                    _ownerId,
+                    'ID del dueño (3 a 7)',
+                    validator: _int,
+                    type: TextInputType.number,
+                  ),
+                  _field(
+                    _imageUrl,
+                    'URL de imagen (Supabase, opcional)',
+                    type: TextInputType.url,
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(_isEdit ? 'Guardar cambios' : 'Crear mascota'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

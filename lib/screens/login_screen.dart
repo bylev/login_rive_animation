@@ -1,7 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:login_rive_animation/firebase_options.dart';
 import 'package:login_rive_animation/screens/pets_screen.dart';
 import 'package:login_rive_animation/screens/signup_screen.dart';
+import 'package:login_rive_animation/supabase_options.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as supa;
 import 'package:rive/rive.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
@@ -96,13 +100,11 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // 5.4 Mostrar spinner
     setState(() {
       _isLoading = true;
     });
 
     try {
-      // 5.5 Retardo artificial para ver el spinner (quitar en producción)
       await Future.delayed(const Duration(seconds: 2));
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
@@ -139,6 +141,46 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  //TODO: Login con Bitbucket (Supabase)
+  // Supabase abre Bitbucket en el navegador; al aceptar, regresa a la app
+  // por el deep link y avisa en onAuthStateChange
+  StreamSubscription<supa.AuthState>? _supabaseAuth;
+
+  Future<void> _onBitbucketLogin() async {
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+
+    try {
+      await supa.Supabase.instance.client.auth.signInWithOAuth(
+        supa.OAuthProvider.bitbucket,
+        redirectTo: kIsWeb ? null : supabaseRedirect,
+      );
+    } catch (e) {
+      debugPrint('Bitbucket sign-in: $e');
+      if (!mounted) return;
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo iniciar sesión con Bitbucket'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onBitbucketSignedIn() async {
+    if (!mounted) return;
+    _trigSuccess?.fire(); // feliz
+    await Future.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const PetsScreen()),
+    );
+  }
+
   //TODO: Login con Google
   Future<void> _onGoogleLogin() async {
     if (_isLoading) return;
@@ -151,15 +193,28 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final provider = GoogleAuthProvider();
-      provider.setCustomParameters({
-        'prompt': 'select_account',
-      }); // deja elegir cuenta
-
       if (kIsWeb) {
+        final provider = GoogleAuthProvider();
+        provider.setCustomParameters({
+          'prompt': 'select_account',
+        }); // deja elegir cuenta
         await FirebaseAuth.instance.signInWithPopup(provider); // Chrome
       } else {
-        await FirebaseAuth.instance.signInWithProvider(provider); // Android
+        // Android: selector de cuentas de Google Play Services, sin abrir Chrome
+        final google = GoogleSignIn(serverClientId: googleWebClientId);
+        await google.signOut(); // para que siempre deje elegir la cuenta
+        final account = await google.signIn();
+        if (account == null) {
+          // El usuario cerró el selector sin elegir cuenta
+          if (mounted) setState(() => _isLoading = false);
+          return;
+        }
+        final tokens = await account.authentication;
+        final credential = GoogleAuthProvider.credential(
+          idToken: tokens.idToken,
+          accessToken: tokens.accessToken,
+        );
+        await FirebaseAuth.instance.signInWithCredential(credential);
       }
 
       if (!mounted) return;
@@ -173,6 +228,7 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const PetsScreen()),
       );
     } catch (e) {
+      debugPrint('Google sign-in: $e');
       if (!mounted) return;
       setState(() => _isLoading = false);
       _trigFail?.fire();
@@ -258,6 +314,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    // Escucha cuando Supabase termina el login con Bitbucket
+    _supabaseAuth = supa.Supabase.instance.client.auth.onAuthStateChange
+        .listen((data) {
+          if (data.event == supa.AuthChangeEvent.signedIn) {
+            _onBitbucketSignedIn();
+          }
+        });
     _emailFocus.addListener(() {
       if (_emailFocus.hasFocus) {
         if (_isHandsUp != null) {
@@ -347,10 +410,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     //! errorText: emailError,
                     hintText: "Correo",
                     prefixIcon: const Icon(Icons.email),
-                    border: OutlineInputBorder(
-                      // Propiedad para redondear esquinas
-                      borderRadius: BorderRadius.circular(25),
-                    ),
                   ),
                 ), //Email
                 const SizedBox(height: 10),
@@ -383,10 +442,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         _isObscure ? Icons.visibility : Icons.visibility_off,
                       ),
                     ),
-                    border: OutlineInputBorder(
-                      // Propiedad para redondear esquinas
-                      borderRadius: BorderRadius.circular(25),
-                    ),
                   ),
                 ), // Password
                 const SizedBox(height: 10),
@@ -406,19 +461,25 @@ class _LoginScreenState extends State<LoginScreen> {
                   minWidth: screenSize.width,
                   height: 50,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+                    borderRadius: BorderRadius.circular(28),
                   ),
                   onPressed: _onLogin,
-                  color: Colors.blue,
-                  textColor: Colors.white,
+                  color: Theme.of(context).colorScheme.primary,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
+                  elevation: 0,
                   // 5.9 Spinner mientras carga
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 24,
                           height: 24,
-                          child: CircularProgressIndicator(color: Colors.white),
+                          child: CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
-                      : const Text('Inicia sesión'),
+                      : const Text(
+                          'Inicia sesión',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                 ),
 
                 const SizedBox(height: 12),
@@ -440,11 +501,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 50,
                   child: OutlinedButton.icon(
                     onPressed: _isLoading ? null : _onGoogleLogin,
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
                     icon: const Text(
                       'G',
                       style: TextStyle(
@@ -455,6 +511,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     label: const Text(
                       'Continuar con Google',
+                      style: TextStyle(color: Colors.black87),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // ---- Continuar con Bitbucket (Supabase) ----
+                SizedBox(
+                  width: screenSize.width,
+                  height: 50,
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _onBitbucketLogin,
+                    icon: const Icon(Icons.code, color: Color(0xFF0052CC)),
+                    label: const Text(
+                      'Continuar con Bitbucket',
                       style: TextStyle(color: Colors.black87),
                     ),
                   ),
@@ -477,12 +547,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           );
                         },
-                        child: const Text(
+                        child: Text(
                           "Registrarse",
                           style: TextStyle(
-                            decoration: TextDecoration.underline,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -507,6 +576,7 @@ class _LoginScreenState extends State<LoginScreen> {
     emailCtrl.dispose();
     passCtrl.dispose();
     _typingDebounce?.cancel();
+    _supabaseAuth?.cancel();
     super.dispose();
   }
 }

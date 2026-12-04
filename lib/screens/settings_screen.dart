@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:login_rive_animation/app_colors.dart';
 import 'package:login_rive_animation/screens/login_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -46,10 +47,6 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: [
                     Card(
-                      elevation: 3,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Column(
@@ -81,7 +78,7 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             Text(
                               user.email ?? 'Sin correo',
-                              style: TextStyle(color: Colors.grey.shade700),
+                              style: const TextStyle(color: AppColors.primary),
                             ),
                             const Divider(height: 32),
                             _InfoRow(
@@ -113,8 +110,8 @@ class SettingsScreen extends StatelessWidget {
                     // Logout
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: AppColors.pink,
+                        foregroundColor: AppColors.ink,
                       ),
                       onPressed: () => _logout(context),
                       icon: const Icon(Icons.logout),

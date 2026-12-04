@@ -39,8 +39,9 @@ class PetApi {
         body: jsonEncode(pet),
       ),
     );
-    if (res.statusCode != 201)
+    if (res.statusCode != 201) {
       throw Exception('Error ${res.statusCode} al crear');
+    }
   }
 
   //TODO: PUT /pet/{id}
@@ -52,14 +53,16 @@ class PetApi {
         body: jsonEncode(pet),
       ),
     );
-    if (res.statusCode != 200)
+    if (res.statusCode != 200) {
       throw Exception('Error ${res.statusCode} al editar');
+    }
   }
 
   //TODO: DELETE /pet/{id}
   static Future<void> deletePet(int id) async {
     final res = await _send(http.delete(Uri.parse('$baseUrl/pet/$id')));
-    if (res.statusCode != 204)
+    if (res.statusCode != 204) {
       throw Exception('Error ${res.statusCode} al eliminar');
+    }
   }
 }

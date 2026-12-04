@@ -147,9 +147,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 helperText: 'Debe terminar en @tecdesoftware.edu.mx',
                 errorText: _emailError,
                 prefixIcon: const Icon(Icons.email),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
-                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -168,9 +165,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   icon: Icon(
                     _obscurePassword ? Icons.visibility : Icons.visibility_off,
                   ),
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
                 ),
               ),
             ),
@@ -224,26 +218,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         : Icons.visibility_off,
                   ),
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
-                ),
               ),
             ),
             const SizedBox(height: 24),
             MaterialButton(
               height: 50,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.0),
+                borderRadius: BorderRadius.circular(28),
               ),
+              elevation: 0,
               onPressed: _isLoading ? null : _signUp,
-              color: Colors.blue,
-              disabledColor: Colors.blue.withAlpha(150),
-              textColor: Colors.white,
+              color: Theme.of(context).colorScheme.primary,
+              disabledColor: Theme.of(context).colorScheme.primary
+                  .withAlpha(150),
+              textColor: Theme.of(context).colorScheme.onPrimary,
               child: _isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
                     )
                   : const Text('Registrarse'),
             ),

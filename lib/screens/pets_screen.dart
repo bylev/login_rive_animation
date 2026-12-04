@@ -1,8 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:login_rive_animation/app_colors.dart';
 import 'package:login_rive_animation/screens/login_screen.dart';
 import 'package:login_rive_animation/services/pet_api.dart';
 import 'package:rive/rive.dart' hide Image;
+import 'package:supabase_flutter/supabase_flutter.dart' as supa;
 import 'package:login_rive_animation/screens/settings_screen.dart';
 import 'package:login_rive_animation/screens/pet_form_screen.dart';
 
@@ -28,7 +30,7 @@ class _PetsScreenState extends State<PetsScreen> {
   Future<List<dynamic>> _loadPets() async {
     final results = await Future.wait([
       PetApi.getPets(),
-      Future.delayed(const Duration(milliseconds: 1500)),
+      Future.delayed(const Duration(milliseconds: 2000)),
     ]);
     return results[0] as List<dynamic>;
   }
@@ -98,7 +100,6 @@ class _PetsScreenState extends State<PetsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mascotas de Spring Boot'),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -111,6 +112,7 @@ class _PetsScreenState extends State<PetsScreen> {
           IconButton(
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
+              await supa.Supabase.instance.client.auth.signOut();
               if (!context.mounted) return;
               Navigator.pushReplacement(
                 context,
@@ -129,9 +131,23 @@ class _PetsScreenState extends State<PetsScreen> {
       ),
 
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Saludo
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              '¡Hola,👋🏻!',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w800, color: AppColors.ink),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text('Mascotas registradas:'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             child: SearchBar(
               hintText: 'Buscar por nombre',
               leading: const Icon(Icons.search),
@@ -164,22 +180,24 @@ class _PetsScreenState extends State<PetsScreen> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 220,
-                          height: 220,
-                          child: RiveAnimation.asset(
-                            'assets/loading.riv',
-                            artboard: 'Cat playing animation',
-                            animations: ['Cat playing animation'],
-                            fit: BoxFit.contain,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 200,
+                            height: 200,
+                            child: RiveAnimation.asset(
+                              'assets/loading.riv',
+                              artboard: 'Cat playing animation',
+                              animations: ['Cat playing animation'],
+                              fit: BoxFit.contain,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 8),
-                        Text('Cargando mascotas...'),
-                      ],
+                          SizedBox(height: 8),
+                          Text('Cargando mascotas...'),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -205,7 +223,7 @@ class _PetsScreenState extends State<PetsScreen> {
                     maxCrossAxisExtent: 220, // ancho máx. de cada tarjeta
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.62, // más alta que ancha
+                    childAspectRatio: 0.6, // más alta que ancha
                   ),
                   itemCount: pets.length,
                   itemBuilder: (context, i) => _PetCard(
@@ -239,109 +257,155 @@ class _PetCard extends StatelessWidget {
     final edad = (pet['edad'] as num?)?.toInt() ?? 0;
     final peso = (pet['peso'] as num?)?.toDouble() ?? 0;
     final owner = pet['owner'];
-    final esSenior = edad >= 8; // equivalente a "Poco stock"
-    final color = esSenior ? Colors.orange : Colors.green;
+    final esAdulto = edad >= 8; //Edad
+    final esPerro = pet['especie'] == 'Perro';
 
     return Card(
-      elevation: 2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Imagen
-          Expanded(
-            child: Image.network(
-              pet['imageUrl'] ?? '',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.pets, size: 48, color: Colors.grey),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Imagen con esquinas redondeadas
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.network(
+                  pet['imageUrl'] ?? '',
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    color: AppColors.background,
+                    child: const Icon(
+                      Icons.pets,
+                      size: 48,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 10),
+            //Etiqueta especie
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                // Nombre
-                Text(
-                  '${pet['nombre']}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                _Tag(
+                  text: '${pet['especie']}',
+                  color: esPerro ? AppColors.blue : AppColors.pink,
+                  textColor: AppColors.ink,
                 ),
-                // Espy Re + raza
-                Text(
-                  '${pet['especie']} · ${pet['raza']}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.grey.shade700),
-                ),
-                if (owner != null)
-                  Text(
-                    'Dueño: ${owner['nombre']} ${owner['apellido']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    // Peso
-                    Text(
-                      '${peso.toStringAsFixed(1)} kg',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const Spacer(),
-                    // Indicador de la edad del perro
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        esSenior ? 'Senior' : '$edad años',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: esSenior
-                              ? Colors.orange.shade800
-                              : Colors.green.shade800,
-                        ),
-                      ),
-                    ),
-                  ],
+                _Tag(
+                  text: esAdulto ? 'Adulto' : '$edad años',
+                  color: esAdulto ? AppColors.peach : Colors.white,
+                  textColor: AppColors.ink,
                 ),
               ],
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.edit, size: 20),
-                tooltip: 'Editar',
-                onPressed: onEdit,
+            const SizedBox(height: 6),
+            Text(
+              '${pet['nombre']}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontSize: 17),
+            ),
+            // Raza + peso
+            Text(
+              '${pet['raza']} · ${peso.toStringAsFixed(1)} kg',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12),
+            ),
+            if (owner != null)
+              Text(
+                'Dueño: ${owner['nombre']} ${owner['apellido']}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
               ),
-              IconButton(
-                icon: const Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: Colors.red,
+            const SizedBox(height: 4),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _RoundIcon(icon: Icons.edit, tooltip: 'Editar', onTap: onEdit),
+                const SizedBox(width: 6),
+                _RoundIcon(
+                  icon: Icons.delete_outline,
+                  tooltip: 'Eliminar',
+                  onTap: onDelete,
+                  color: Colors.red.shade400,
                 ),
-                tooltip: 'Eliminar',
-                onPressed: onDelete,
-              ),
-            ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.text,
+    required this.color,
+    required this.textColor,
+  });
+
+  final String text;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.color = AppColors.ink,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(side: BorderSide(color: AppColors.pink)),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Icon(icon, size: 18, color: color),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -361,15 +425,15 @@ class _ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 96),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             offline
                 ? SizedBox(
-                    width: 300,
-                    height: 260,
+                    width: 240,
+                    height: 200,
                     child: RiveAnimation.asset(
                       'assets/server-error.riv',
                       animations: const ['Untitled 1'],
